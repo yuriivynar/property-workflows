@@ -39,6 +39,11 @@ const REPORT_DIR = "evals/reports";
 // (50/день без покупки ≥10 кредитів). Ланцюжок `models` цей ліміт не обходить, спроби fallback теж можуть рахуватися.
 const NEEDED = RUNS * (cases.length + cases.filter((c) => c.rubric).length);
 const GAP_MS = 3_000; // ≤ 20 запитів/хв навіть коли модель і суддя відповідають швидко
+// 429 судді на безкоштовних моделях — переважно «temporarily rate-limited upstream» у постачальника, а не денний ліміт:
+// до двох повторів через 30 с, кожен повтор — один запит (рахується в денний ліміт). Інакше прогін ніколи не доходить до кінця.
+const JUDGE_RETRIES = 2;
+const JUDGE_RETRY_MS = 30_000;
+let judgeRetries = 0;
 
 type Recording = { modelId: string; recordedAt: string; promptVersion: string; text: string };
 // notRun — кейс не запускали через ліміт (429): у частку успіху не входить, у звіті — окремим рядком з причиною.
@@ -128,8 +133,18 @@ function reportModelFailure(run: number, c: GoldenCase, result: Failure): boolea
   return false;
 }
 
-/** Вердикт судді для вільного тексту; undefined — кейс без rubric; "rate_limited" — суддя отримав 429. */
+/** Вердикт судді з повтором на 429 (JUDGE_RETRIES); "rate_limited" — 429 і після повторів. */
 async function judgeCase(c: GoldenCase, view: ReturnType<typeof toProposalView>, answerModelId: string) {
+  for (let attempt = 0; ; attempt++) {
+    const verdict = await judgeOnce(c, view, answerModelId);
+    if (verdict !== "rate_limited" || attempt >= JUDGE_RETRIES) return verdict;
+    judgeRetries++;
+    await sleep(JUDGE_RETRY_MS);
+  }
+}
+
+/** Вердикт судді для вільного тексту; undefined — кейс без rubric; "rate_limited" — суддя отримав 429. */
+async function judgeOnce(c: GoldenCase, view: ReturnType<typeof toProposalView>, answerModelId: string) {
   if (!c.rubric) return undefined;
   try {
     // Суддя — інша родина, ніж модель, що відповіла (judgeModelsFor; ADR 0013).
@@ -174,6 +189,7 @@ function writeReport() {
     `- **Частка успіху: ${total.passed}/${total.total} (${Math.round(total.rate * 100)}%)** — з кейсів, що отримали відповідь`,
     thresholdLine(ran),
     `- Не запущено (NOT RUN): ${notRun.length}${stoppedAt ? ` — ліміт 429, зупинено на: ${stoppedAt}` : ""}`,
+    `- Повторів судді після 429 (пауза ${JUDGE_RETRY_MS / 1000} с, до ${JUDGE_RETRIES} на кейс): ${judgeRetries}`,
     "",
     "| Модель, що відповіла | Пройшло | Усього |",
     "|---|---|---|",
