@@ -24,12 +24,16 @@ export function suspectEnvHint(health) {
 }
 
 /**
- * Чи можна надіслати секрет обходу захисту Vercel на цю адресу (рев'ю 2026-11-26): лише https і хост *.vercel.app або
- * хост проду з PROD_URL. Помилка в адресі ручного запуску (чи підроблений client_payload.url) не віддасть секрет
+ * Чи можна надіслати секрет обходу захисту Vercel на цю адресу (рев'ю 2026-11-26; звужено за рев'ю WS11 28.11): лише https
+ * і хост деплою саме нашого проєкту (PROJECT_DEPLOY_HOST) або хост проду з PROD_URL. Чужа адреса на vercel.app секрету не
+ * отримає. Помилка в адресі ручного запуску (чи підроблений client_payload.url) не віддасть секрет
  * сторонньому серверу — smoke піде без заголовка й чесно впаде на стіні входу.
  * @param {string} base адреса деплою (з https://)
  * @param {string} prodUrl PROD_URL (може бути порожньою)
  */
+/** Деплої (preview, staging) нашого проєкту Vercel: property-workflows-<гілка чи хеш>-yvynar-8355.vercel.app. */
+export const PROJECT_DEPLOY_HOST = /^property-workflows-[a-z0-9-]+-yvynar-8355\.vercel\.app$/;
+
 export function bypassAllowedFor(base, prodUrl = "") {
   let url;
   try {
@@ -38,7 +42,7 @@ export function bypassAllowedFor(base, prodUrl = "") {
     return false;
   }
   if (url.protocol !== "https:") return false;
-  if (url.hostname.endsWith(".vercel.app")) return true;
+  if (PROJECT_DEPLOY_HOST.test(url.hostname)) return true;
   try {
     return Boolean(prodUrl) && new URL(/^https?:\/\//.test(prodUrl) ? prodUrl : `https://${prodUrl}`).hostname === url.hostname;
   } catch {

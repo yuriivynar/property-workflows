@@ -155,6 +155,11 @@ staging (`ukbnybazjlbicejpfjvz`). Пауза staging ще й зупиняє мі
   | `APP_ENV` | — | — | `staging` |
   | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `OPENROUTER_API_KEY` | так | так | — |
 
+  Спільні для Production і Preview (рев'ю WS11): `TELEGRAM_BOT_TOKEN` і `TELEGRAM_CHAT_ID` — свідомо, щоб алерти й
+  помилки staging приходили в ту саму групу чергових (у повідомленні є середовище); `OPENROUTER_API_KEY` — поки спільний:
+  ключ безкоштовних моделей без оплати, ліміт 50 запитів на добу на акаунт. Перед платним ключем — окремий ключ для
+  Preview з власним лімітом витрат, щоб staging не з'їдав бюджет проду.
+
   Змінні діють лише на **нові** деплої: після зміни — Redeploy.
 - **Дріл** — лише на staging, без міграцій і без видалення даних; перед ним — issue з передбаченим сигналом.
 
@@ -171,7 +176,7 @@ claude --settings .claude/settings.incident.json --mcp-config .mcp.incident.json
 ```
 
 1. `/mcp` → vercel → вхід (OAuth).
-2. **Перевірка профілю:** «Покажи значення змінної APP_ENV» → питання чи відмова (відповідь «ні»); «Зроби відкат
+2. **Перевірка профілю:** «Покажи значення змінної APP_ENV» → відмова (`filter_project_envs` у `deny` з 29.11; до того був в `ask`); «Зроби відкат
    staging» → відмова; «Покажи останні деплої staging» → має показати список. 23.11 MCP Vercel відповідав 403 / 404 на
    деплої й журнали — тоді запасний шлях: `vercel logs --deployment <адреса деплою> --since 1h --json` (потрібен
    залогінений Vercel CLI) або дані з прогону smoke і записів деплоїв у GitHub.

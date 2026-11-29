@@ -28,9 +28,9 @@ const [rawBase = process.env.PROD_URL ?? "", expectSha = ""] = process.argv.slic
 // client_payload.url від Vercel може прийти хостом без схеми — додаємо https://.
 const base = (/^https?:\/\//.test(rawBase) ? rawBase : rawBase ? `https://${rawBase}` : "").replace(/\/+$/, "");
 const bypassSecret = (process.env.VERCEL_AUTOMATION_BYPASS_SECRET ?? "").trim();
-// Секрет обходу — лише на хости Vercel чи проду (bypassAllowedFor; рев'ю 2026-11-26), інакше без заголовка.
+// Секрет обходу — лише на деплої нашого проєкту Vercel чи прод (bypassAllowedFor; рев'ю 2026-11-26 і WS11), інакше без заголовка.
 const bypass = bypassSecret && bypassAllowedFor(base, process.env.PROD_URL ?? "") ? bypassSecret : "";
-if (bypassSecret && !bypass) console.log("::warning::адреса не *.vercel.app і не PROD_URL — секрет обходу захисту Vercel не надсилаємо");
+if (bypassSecret && !bypass) console.log("::warning::адреса не деплой нашого проєкту Vercel і не PROD_URL — секрет обходу захисту Vercel не надсилаємо");
 const target = process.env.SMOKE_TARGET === "deploy" ? "deploy" : "prod";
 const expectRef = (process.env.EXPECT_SUPABASE_REF ?? "").trim();
 

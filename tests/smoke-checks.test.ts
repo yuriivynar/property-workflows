@@ -69,10 +69,17 @@ describe("/api/health: suspectEnv — яку змінну перевірити �
   });
 });
 
-describe("smoke: секрет обходу Vercel — лише на хости Vercel чи проду", () => {
-  it("preview, staging і прод на *.vercel.app — так", () => {
+describe("smoke: секрет обходу Vercel — лише на деплої нашого проєкту чи прод", () => {
+  it("preview і staging нашого проєкту, прод з PROD_URL — так", () => {
     expect(bypassAllowedFor("https://property-workflows-git-staging-yvynar-8355.vercel.app")).toBe(true);
+    expect(bypassAllowedFor("https://property-workflows-a1b2c3d4e-yvynar-8355.vercel.app")).toBe(true);
     expect(bypassAllowedFor("https://property-workflows-eta.vercel.app", "property-workflows-eta.vercel.app")).toBe(true);
+  });
+
+  it("чужий проєкт чи чужа команда на vercel.app — ні (рев'ю WS11)", () => {
+    expect(bypassAllowedFor("https://attacker-app.vercel.app")).toBe(false);
+    expect(bypassAllowedFor("https://property-workflows-git-main-someone-else.vercel.app")).toBe(false);
+    expect(bypassAllowedFor("https://property-workflows-eta.vercel.app")).toBe(false);
   });
 
   it("власний домен проду з PROD_URL — так; чужий хост, http, схожий домен чи не адреса — ні", () => {
